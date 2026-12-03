@@ -2,16 +2,14 @@ name: mispisit-sarantsev
 
 services:
   app:
-    image: semiys/ulsatrackerstyle-sdk:0.0.6
-    ports:
-      - "3000:3000"
+    image: semiys/ulsatrackerstyle-sdk:0.0.7
     environment: {PORT: "8080", METRICS_ENABLED: "1", METRICS_PORT: "9100", CONSOLE_ENABLED: "1",
       PUBLIC_URL: http://localhost:8080, FRONTEND_INTERNAL_URL: http://frontend:8080,
       REVERSE_PROXY_HOPS: "1", GRAFANA_INTERNAL_URL: http://dashboard:3000, GRAFANA_ADMIN_USER: app,
       GRAFANA_ADMIN_PASSWORD: app, STORAGE_BACKEND: clickhouse, DEMO_MODE: "1",
-      LAB_IMAGE_VERSION: 0.0.6, DATABASE_URL: http://db:8123, DATABASE_USER: app,
+      LAB_IMAGE_VERSION: 0.0.7, DATABASE_URL: http://db:8123, DATABASE_USER: app,
       DATABASE_PASSWORD: app, DATABASE_NAME: app, DASHBOARD_PROVIDER: grafana,
-      DASHBOARD_PUBLIC_URL: http://localhost:3000}
+      DASHBOARD_PUBLIC_URL: http://localhost:8080}
     volumes:
       - appdata:/app/data
       - grafanaplugins4112:/opt/ulsatracker/grafana-plugins:ro
@@ -65,7 +63,7 @@ services:
   dashboard:
     image: grafana/grafana:11.4.0
     expose: ["3000"]
-    environment: {GF_SERVER_ROOT_URL: http://localhost:3000/grafana/,
+    environment: {GF_SERVER_ROOT_URL: http://localhost:8080/grafana/,
       GF_SERVER_SERVE_FROM_SUB_PATH: "true", GF_LIVE_MAX_CONNECTIONS: "0", GF_SECURITY_ADMIN_USER: app,
       GF_SECURITY_ADMIN_PASSWORD: app, GF_AUTH_ANONYMOUS_ENABLED: "true",
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer, GF_AUTH_DISABLE_LOGIN_FORM: "true",
@@ -92,7 +90,7 @@ services:
     cpus: 1
 
   frontend:
-    image: semiys/ulsatrackerstyle-frontend:0.0.6
+    image: semiys/ulsatrackerstyle-frontend:0.0.7
     ports: ["8080:8080"]
     environment: {API_UPSTREAM: "http://app:8080", PUBLIC_URL: "http://localhost:8080"}
     depends_on:
@@ -108,7 +106,6 @@ services:
   prometheus:
     image: prom/prometheus:v3.13.5
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d", "--storage.tsdb.retention.size=256MB"]
-    ports: ["9090:9090"]
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheusdata:/prometheus

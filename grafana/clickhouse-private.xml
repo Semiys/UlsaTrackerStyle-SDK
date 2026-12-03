@@ -1,0 +1,5 @@
+<clickhouse>
+  <users>
+    <grafana_reader remove="1"/>
+  </users>
+</clickhouse>

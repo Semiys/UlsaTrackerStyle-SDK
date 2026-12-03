@@ -85,8 +85,18 @@ test('JSON cabinet hides foreign resources and reveals sending keys only on crea
   const data = await makeApplication(a), id = data.application.id, projectId = data.project.id;
   assert.match(data.rawKey, /^ulsa_[a-f0-9]{64}$/);
   const read = await a.api('/apps/' + id), text = await read.text(); assert.equal(text.includes(data.rawKey), false); assert.equal(text.includes('"owner_id"'), false);
-  const paths = ['/projects/' + projectId, '/apps/' + id, '/apps/' + id + '/statistics'];
+  const delivery = '/apps/' + id + '/delivery';
+  const paths = ['/projects/' + projectId, '/apps/' + id, '/apps/' + id + '/statistics', delivery];
   for (const path of paths) assert.equal((await b.api(path)).status, 404);
+  assert.equal((await f.client().api(delivery)).status, 401);
+  assert.deepEqual(await (await a.api(delivery)).json(), { events: [] });
+  assert.equal((await a.api('/apps/' + id + '/test', { name: 'screen_view', screen: 'home' })).status, 200);
+  const { events } = await (await a.api(delivery)).json();
+  assert.equal(events.length, 1);
+  assert.equal(events[0].name, 'screen_view');
+  assert.equal(events[0].screen, 'home');
+  assert.ok(Number.isFinite(Date.parse(events[0].receivedAt)));
+  assert.equal(events[0].properties, undefined);
   for (const [path, body] of [
     ['/projects/' + projectId + '/settings', { name: 'Stolen', archived: false }],
     ['/apps/' + id + '/keys/rotate', {}],

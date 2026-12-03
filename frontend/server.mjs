@@ -1,14 +1,16 @@
 import { createServer, request as httpRequest } from 'node:http';
 import { createReadStream } from 'node:fs';
+import { isIP } from 'node:net';
 import { stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const types = { '.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2' };
-export function createFrontendServer({ apiUrl, distDir, publicUrl = 'http://localhost:8080' }) {
+export function createFrontendServer({ apiUrl, distDir, publicUrl = 'http://localhost:8080', trustedEdgeIp }) {
   const upstream = new URL(apiUrl), origin = new URL(publicUrl), root = resolve(distDir);
   if (upstream.protocol !== 'http:' || upstream.username || upstream.password || upstream.pathname !== '/') throw new Error('Invalid API upstream');
   if (!['http:','https:'].includes(origin.protocol) || origin.username || origin.password || origin.pathname !== '/') throw new Error('Invalid public origin');
+  if (trustedEdgeIp && !isIP(trustedEdgeIp)) throw new Error('Invalid TRUSTED_EDGE_IP');
   return createServer(async (req, res) => {
     let path; try { path = new URL(req.url, 'http://frontend').pathname; } catch { res.writeHead(400); return res.end(); }
     const spa = ['/', '/guide','/login','/register','/console','/dashboard','/events/new','/error','/system-state','/sdk-demo'].includes(path) || /^\/console\/(?:projects|apps)\/[^/]+(?:\/(?:test|stats))?$/.test(path);
@@ -18,9 +20,12 @@ export function createFrontendServer({ apiUrl, distDir, publicUrl = 'http://loca
     if (proxy) {
       const headers = { ...req.headers };
       for (const name of ['forwarded','x-forwarded-for','x-forwarded-host','x-forwarded-proto','connection','proxy-authorization','proxy-connection','keep-alive','te','trailer','transfer-encoding','upgrade']) delete headers[name];
-      // One explicit, private reverse-proxy hop; never append caller-supplied identity.
+      // The edge replaces X-Forwarded-For with its direct peer's address.
+      const peer = req.socket.remoteAddress ?? '';
+      const forwarded = req.headers['x-forwarded-for'];
+      const fromEdge = trustedEdgeIp && (peer === trustedEdgeIp || peer === '::ffff:' + trustedEdgeIp);
       headers.host = req.headers.host ?? origin.host;
-      headers['x-forwarded-for'] = req.socket.remoteAddress ?? '';
+      headers['x-forwarded-for'] = fromEdge && typeof forwarded === 'string' && isIP(forwarded) ? forwarded : peer;
       headers['x-forwarded-host'] = origin.host; headers['x-forwarded-proto'] = origin.protocol.slice(0,-1);
       // A fresh upstream connection avoids reusing a socket closed by the API
       // during an idle/keep-alive race. Never replay streamed mutations here.
@@ -61,7 +66,7 @@ export function createFrontendServer({ apiUrl, distDir, publicUrl = 'http://loca
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT ?? 8080);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid frontend port');
-  const server = createFrontendServer({ apiUrl:process.env.API_UPSTREAM ?? 'http://app:8080',distDir:fileURLToPath(new URL('./dist/',import.meta.url)),publicUrl:process.env.PUBLIC_URL ?? 'http://localhost:8080' });
+  const server = createFrontendServer({ apiUrl:process.env.API_UPSTREAM ?? 'http://app:8080',distDir:fileURLToPath(new URL('./dist/',import.meta.url)),publicUrl:process.env.PUBLIC_URL ?? 'http://localhost:8080',trustedEdgeIp:process.env.TRUSTED_EDGE_IP });
   server.listen(port,'0.0.0.0', () => console.log('UlsaTrackerStyle frontend on port ' + port));
   for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(1),10000).unref(); });
 }

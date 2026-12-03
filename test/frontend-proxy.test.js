@@ -7,14 +7,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFrontendServer } from '../frontend/server.mjs';
 
-async function fixture(t) {
+async function fixture(t, options = {}) {
   const root = await mkdtemp(join(tmpdir(),'ulsa-static-'));
   await mkdir(join(root,'assets')); await writeFile(join(root,'index.html'),'<div id="root">React</div>'); await writeFile(join(root,'assets','app.js'),'export const frontend=true;');
   const backend = createServer((req,res) => {
     if (req.url === '/grafana/api/test') { res.writeHead(200,{ 'Content-Security-Policy':"script-src 'nonce-upstream'; frame-ancestors 'self'",'Set-Cookie':'upstream=ok; HttpOnly; SameSite=Lax' }); return res.end('Grafana'); }
     res.setHeader('Content-Type','application/json'); res.end(JSON.stringify({ path:req.url,headers:req.headers }));
   }).listen(0,'127.0.0.1'); await once(backend,'listening');
-  const server = createFrontendServer({ apiUrl:'http://127.0.0.1:' + backend.address().port,distDir:root,publicUrl:'https://analytics.example.test' }).listen(0,'127.0.0.1'); await once(server,'listening');
+  const server = createFrontendServer({ apiUrl:'http://127.0.0.1:' + backend.address().port,distDir:root,publicUrl:'https://analytics.example.test', ...options }).listen(0,'127.0.0.1'); await once(server,'listening');
   t.after(async () => { server.closeAllConnections(); backend.closeAllConnections(); await Promise.all([new Promise(r=>server.close(r)),new Promise(r=>backend.close(r))]); await rm(root,{recursive:true,force:true}); });
   return { base:'http://127.0.0.1:'+server.address().port, backend };
 }
@@ -26,6 +26,14 @@ test('production frontend serves deep links with strict CSP and assets without a
   }
   const asset=await fetch(base+'/assets/app.js'); assert.equal(asset.status,200); assert.match(asset.headers.get('cache-control'),/immutable/);
   assert.equal((await fetch(base+'/assets/app.js',{method:'HEAD'})).headers.get('content-length'),'27');
+});
+test('frontend accepts a single client IP from the configured edge only', async t => {
+  const { base } = await fixture(t, { trustedEdgeIp: '127.0.0.1' });
+  const headers = async value => (await (await fetch(base + '/api/console/session', {
+    headers: { 'X-Forwarded-For': value },
+  })).json()).headers;
+  assert.equal((await headers('2001:db8::7'))['x-forwarded-for'], '2001:db8::7');
+  assert.equal((await headers('203.0.113.42, 127.0.0.1'))['x-forwarded-for'], '127.0.0.1');
 });
 test('frontend proxy overwrites spoofed forwarding identity and preserves cookies, origin, auth and Grafana CSP', async t => {
   const {base}=await fixture(t);
