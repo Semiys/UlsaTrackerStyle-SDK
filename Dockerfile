@@ -100,6 +100,7 @@ FROM lab5 AS lab6
 ENV LAB_IMAGE_VERSION=0.0.6
 
 FROM lab6 AS runtime
+ENV LAB_IMAGE_VERSION=0.0.7
 
 
 # Current product/monitoring release. Reproduce historical labs from their tagged source.

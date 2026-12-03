@@ -1,0 +1,69 @@
+services:
+  app:
+    restart: unless-stopped
+    environment:
+      DEMO_MODE: "0"
+      PUBLIC_URL: https://${ULSA_DOMAIN:?Set ULSA_DOMAIN in .env.vps}
+      DASHBOARD_PUBLIC_URL: https://${ULSA_DOMAIN}
+      DATABASE_PASSWORD: ${ULSA_DB_PASSWORD:?Set ULSA_DB_PASSWORD in .env.vps}
+      GRAFANA_ADMIN_PASSWORD: ${ULSA_GRAFANA_PASSWORD:?Set ULSA_GRAFANA_PASSWORD in .env.vps}
+  db:
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_PASSWORD: ${ULSA_DB_PASSWORD}
+    volumes:
+      - ./grafana/clickhouse-private.xml:/etc/clickhouse-server/users.d/zz-private.xml:ro
+  backup:
+    environment:
+      CLICKHOUSE_PASSWORD: ${ULSA_DB_PASSWORD}
+  restore:
+    environment:
+      CLICKHOUSE_PASSWORD: ${ULSA_DB_PASSWORD}
+  dashboard:
+    restart: unless-stopped
+    environment:
+      GF_SERVER_ROOT_URL: https://${ULSA_DOMAIN}/grafana/
+      GF_SECURITY_ADMIN_PASSWORD: ${ULSA_GRAFANA_PASSWORD}
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: ""
+    volumes: !override
+      - grafanadata:/var/lib/grafana
+      - grafanaplugins4112:/var/lib/grafana/plugins:ro
+  frontend:
+    restart: unless-stopped
+    ports: !reset []
+    environment:
+      PUBLIC_URL: https://${ULSA_DOMAIN}
+      TRUSTED_EDGE_IP: ${ULSA_EDGE_IP:-172.30.77.2}
+    networks: [default, ingress]
+  prometheus:
+    restart: unless-stopped
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      ULSA_DOMAIN: ${ULSA_DOMAIN}
+    volumes:
+      - ./deploy/${ULSA_CADDYFILE:-Caddyfile}:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    networks:
+      ingress:
+        ipv4_address: ${ULSA_EDGE_IP:-172.30.77.2}
+    depends_on:
+      frontend: {condition: service_healthy}
+    mem_limit: 128m
+    cpus: 0.5
+
+networks:
+  ingress:
+    ipam:
+      config:
+        - subnet: ${ULSA_EDGE_SUBNET:-172.30.77.0/24}
+          ip_range: ${ULSA_EDGE_DYNAMIC_RANGE:-172.30.77.128/25}
+
+volumes:
+  caddydata: {}
+  caddyconfig: {}

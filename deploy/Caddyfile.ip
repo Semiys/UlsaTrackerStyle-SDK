@@ -1,0 +1,11 @@
+{$ULSA_DOMAIN} {
+	tls {
+		issuer acme {
+			dir https://acme-v02.api.letsencrypt.org/directory
+			profile shortlived
+		}
+	}
+	reverse_proxy frontend:8080 {
+		header_up X-Forwarded-For {remote_host}
+	}
+}

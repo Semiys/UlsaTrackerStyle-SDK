@@ -29,7 +29,7 @@
 
 - [Резервирование пяти- и шестисервисного стендов](BACKUP_AND_RESTORE.md), [проверка после ЛР5](RECOVERY_QA_2026-11-15.md).
 
-- [Сборка и автоматические проверки](DEVELOPMENT.md).
+- [Сборка и автоматические проверки](development.md).
 - [План и архитектура](PROJECT_PLAN.md).
 - [Свежие проверки Android/JS SDK, очереди и сбоя API](SDK_AND_STABILITY_QA_2026-11-09.md).
 - [React-кабинет: стек и история переноса](FRONTEND_PLAN.md).

@@ -157,6 +157,7 @@ function ApplicationPage() {
         try { const result = await post<ApplicationData>('/apps/' + a.id + '/keys/' + (confirm === 'rotate' ? 'rotate' : confirm + '/revoke'), {}); setRawKey(result.rawKey ?? ''); setConfirm(null); data.retry(); } catch(e) { setError((e as Error).message); } finally { setBusy(false); }
       }}>Подтвердить</button><button className="button secondary" disabled={busy} onClick={() => setConfirm(null)}>Отменить</button></div>{error && <Notice error>{error}</Notice>}</section>}
     </section><section className="console-section"><h2>Проверить соединение</h2><p className="muted">Тест из кабинета проверяет сервер и графики. Сам SDK проверяйте на устройстве или сайте.</p><Link className="button secondary" to={'/console/apps/' + a.id + '/test'}>Отправить тестовое событие</Link></section></>}
+    {!a.deleting && <RecentDelivery appId={a.id} />}
     <section className="console-section application-delete"><h2>Удаление приложения</h2>
       <p className="muted">Будут удалены это приложение, все его ключи, панель и накопленные события. Восстановить их в кабинете нельзя. Проект и другие приложения сохранятся.</p>
       {!deleteOpen ? <button className="button danger" onClick={() => { setConfirm(null); setDeleteOpen(true); }}>Удалить приложение</button> :
@@ -210,6 +211,25 @@ tracker.click('add_item', 'home');`;
     <p className="muted small">Создайте один экземпляр SDK. Добавляйте вызовы к нужным действиям.</p>
   </>;
 }
+function RecentDelivery({ appId }: { appId: string }) {
+  const { data, error, retry } = useResource<{ events: {
+    eventId: string; name: string; screen: string | null; appVersion: string; receivedAt: string;
+  }[] }>('/apps/' + appId + '/delivery');
+  return <section className="console-section" aria-labelledby="delivery-title">
+    <h2 id="delivery-title">Доставка событий</h2>
+    <p className="muted">Выполните действие в приложении и обновите список. Здесь показаны последние 10 событий по времени приёма, включая тесты из кабинета.</p>
+    <button className="button secondary" type="button" onClick={retry}>Обновить события</button>
+    {error ? <Notice error>{error}</Notice> : !data ? <p role="status">Загружаем события…</p>
+      : !data.events.length ? <p role="status">Событий пока нет.</p>
+      : <div className="recent-events-scroll"><table className="recent-events">
+        <thead><tr><th scope="col">Событие</th><th scope="col">Экран</th><th scope="col">Версия клиента</th><th scope="col">Время приёма</th></tr></thead>
+        <tbody>{data.events.map(event => <tr key={event.eventId}>
+          <td>{event.name}</td><td>{event.screen || '—'}</td><td>{event.appVersion}</td>
+          <td><time dateTime={event.receivedAt}>{new Date(event.receivedAt).toLocaleString('ru-RU')}</time></td>
+        </tr>)}</tbody>
+      </table></div>}
+  </section>;
+}
 function TestEvent() {
   const { appId } = useParams(), data = useResource<ApplicationData>('/apps/' + appId), { post } = useSession();
   if (!data.data) return <div className="console-main"><Resource {...data} /></div>;
@@ -226,7 +246,7 @@ function Guide() {
     <div className="guide-layout"><nav className="guide-toc" aria-label="Содержание инструкции"><a href="#project">Проект и приложение</a><a href="#key">Ключ отправки</a><a href="#address">Адрес сервера</a><a href="#android">Android</a><a href="#javascript">JavaScript</a><a href="#verify">Первое событие</a><a href="#event-types">Какие события отправлять</a><a href="#troubleshooting">Если не получилось</a></nav><div className="guide-content">
       <section className="guide-section" id="project"><h2>1. Создайте проект и приложение</h2><ol className="guide-steps"><li>Войдите в кабинет и создайте проект.</li><li>Откройте проект и добавьте приложение.</li><li>Выберите Android с package name или Web с точным origin сайта, включая протокол и порт.</li></ol></section>
       <section className="guide-section" id="key"><h2>2. Сохраните ключ отправки</h2><p>Полный ключ показывается один раз. Он разрешает отправку в своё приложение, но не вход в кабинет и не чтение статистики. Не публикуйте ключи и не храните пароли в репозитории.</p></section>
-      <section className="guide-section" id="address"><h2>3. Проверьте адрес сервера</h2><p>Адрес этого сервиса: <code>{session.endpoint}</code>. На телефоне localhost означает сам телефон. Для Wi-Fi используйте доступный IP компьютера и откройте /health с телефона. В гостевой сети устройства могут быть изолированы.</p><p>Для USB укажите в SDK endpoint с хостом localhost и тем же портом, затем выполните ADB reverse:</p><CopyCode value={ex.reverse} label="PowerShell / терминал" /><p className="muted small">Для эмулятора Android адрес компьютера обычно 10.0.2.2. Для публичного сервера используйте HTTPS.</p></section>
+      <section className="guide-section" id="address"><h2>3. Проверьте адрес сервера</h2><p>Адрес этого сервиса: <code>{session.endpoint}</code>. Для публичного сервера откройте /health по HTTPS с телефона через мобильный интернет. После первого действия откройте «Доставка событий» в кабинете приложения.</p><p>На телефоне localhost означает сам телефон. Для локального Wi-Fi используйте IP компьютера. Для USB укажите localhost с тем же портом и выполните ADB reverse:</p><CopyCode value={ex.reverse} label="PowerShell / терминал" /><p className="muted small">Для эмулятора Android адрес компьютера обычно 10.0.2.2.</p></section>
       <section className="guide-section" id="android"><h2>4. Подключите Android</h2><p>Добавьте <code>mavenCentral()</code> в репозитории зависимостей Gradle, укажите зависимость в модуле приложения и выполните Gradle Sync. Поддерживается Android API 26+.</p>
         {[['settings','settings.gradle.kts'],['dependency','build.gradle.kts модуля'],['application','AnalyticsApplication.kt'],['manifest','AndroidManifest.xml'],...(session.endpoint.startsWith('http:') ? [['debugManifest','src/debug/AndroidManifest.xml · только локальный HTTP']] : []),['compose','HomeScreen.kt · Compose'],['activity','ComponentActivity · onCreate']].map(([key,label]) => <CopyCode key={key} value={ex[key]} label={label} />)}
         <p>Если у приложения уже есть <code>Application</code>, добавьте инициализацию в существующий класс. Для приложения с готовым адаптером заполните его локальные настройки и пересоберите debug APK.</p><CopyCode value={ex.prepared} label="local.properties · только для подготовленного адаптера" />

@@ -73,6 +73,12 @@ export function consoleApiRouter({ config, accounts, store, grafana, limits, met
     sendApplication(req, res, result.application, result.key, 201);
   });
   router.get('/apps/:appId', (req, res) => sendApplication(req, res, accounts.application(req.accountSession.user.id, req.params.appId, { allowDeleting: true })));
+  router.get('/apps/:appId/delivery', async (req, res) => {
+    const application = accounts.application(req.accountSession.user.id, req.params.appId);
+    const recent = await store.recent(application.id, 10);
+    res.json({ events: recent.map(({ eventId, name, screen, appVersion, receivedAt }) =>
+      ({ eventId, name, screen, appVersion, receivedAt })) });
+  });
   router.post('/apps/:appId/delete', async (req, res) => {
     const owner = req.accountSession.user;
     // Check ownership and confirmation before changing any state.
