@@ -1,3 +1,7 @@
+{
+	default_sni {$ULSA_DOMAIN}
+}
+
 {$ULSA_DOMAIN} {
 	tls {
 		issuer acme {
