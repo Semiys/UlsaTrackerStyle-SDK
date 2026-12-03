@@ -23,6 +23,7 @@ UlsaTrackerStyle SDK — сервис продуктовой аналитики 
 
 - Репозиторий https://github.com/Semiys/UlsaTrackerStyle-SDK
 - Ветка `lab7`
+- Pull Request https://github.com/Semiys/UlsaTrackerStyle-SDK/pull/14
 - Образ API [semiys/ulsatrackerstyle-sdk:0.0.7](https://hub.docker.com/r/semiys/ulsatrackerstyle-sdk/tags?name=0.0.7)
 - Образ интерфейса [semiys/ulsatrackerstyle-frontend:0.0.7](https://hub.docker.com/r/semiys/ulsatrackerstyle-frontend/tags?name=0.0.7)
 
