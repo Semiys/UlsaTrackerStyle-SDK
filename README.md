@@ -33,7 +33,25 @@ cd UlsaTrackerStyle-SDK
 docker compose up -d --wait
 ```
 
-Откройте [http://localhost:8080](http://localhost:8080). Внизу главной страницы указана сборка `0.0.7`. Для самостоятельной установки в интернете используйте [профиль HTTPS](docs/operations.md#linux-сервер-с-https).
+Откройте [http://localhost:8080](http://localhost:8080). Внизу главной страницы указана сборка `0.0.7`.
+
+## Развёртывание с HTTPS
+
+В ветке `main` есть два установщика выпуска `0.0.7`. Запускайте команды из корня обычного клона репозитория.
+
+**Готовая ВМ с Ubuntu 24.04.** Подставьте свой публичный IPv4 или домен.
+
+```bash
+sudo bash deploy/install.sh stats.example.org
+```
+
+**Yandex Cloud с ноутбука.** После входа в `yc` подставьте ID каталога, путь к открытому SSH-ключу и ваш публичный IPv4.
+
+```powershell
+.\deploy\deploy-yandex.ps1 -FolderId $folderId -SshPublicKeyPath "$HOME\.ssh\id_ed25519.pub" -SshSourceIp $publicIp
+```
+
+Установщик напечатает HTTPS-адрес кабинета. Чтобы сначала проверить параметры Yandex Cloud без создания ресурсов, добавьте `-WhatIf`. [Подготовка, проверка и повторный запуск](docs/operations.md#linux-сервер-с-https).
 
 ## Стек и компоненты
 
