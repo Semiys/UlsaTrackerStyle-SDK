@@ -6,9 +6,40 @@
 
 ### Linux-сервер с HTTPS
 
-Подготовьте чистый Ubuntu-сервер с Docker Engine, Compose 2.24.4+, Git и OpenSSL. Для демонстрации начните с 2 vCPU, 4 ГБ RAM и 25 ГБ диска. В Yandex Cloud достаточно одной ВМ Compute Cloud с публичным IPv4. В группе безопасности откройте TCP 80 и 443, SSH разрешите с адреса администратора. Направьте DNS A-запись домена на IP ВМ. При смене IP обновите A-запись. [Создание ВМ](https://yandex.cloud/ru/docs/compute/operations/vm-create/create-linux-vm) · [Тарификация](https://yandex.cloud/ru/docs/compute/pricing)
+Оба установщика поднимают готовые образы выпуска `0.0.7`. Для демонстрации подойдёт ВМ с 2 vCPU, 4 ГБ RAM и диском 25 ГБ.
 
-Из корня клона ветки `lab7` выполните:
+#### Готовая ВМ с Ubuntu 24.04
+
+Откройте входящие TCP 80 и 443. Для доступа по SSH разрешите TCP 22 со своего публичного IP. Передайте на ВМ файл [`deploy/install.sh`](../deploy/install.sh), затем запустите его с публичным IPv4 или доменом. Для домена заранее направьте DNS A-запись на IP ВМ.
+
+```bash
+sudo bash install.sh stats.example.org
+```
+
+Установщик подготовит Docker при необходимости, скачает конфигурацию выпуска, сгенерирует пароли и запустит Compose. Настройки хранятся в `/opt/ulsatracker/.env.vps`. Повторите команду с прежним адресом, чтобы запустить существующий стенд с теми же настройками и томами. При выборе IPv4 Caddy запрашивает короткоживущий сертификат для IP. [Сертификаты Let's Encrypt для IP](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability).
+
+#### Yandex Cloud из PowerShell
+
+Установите [Yandex Cloud CLI](https://yandex.cloud/ru/docs/cli/quickstart) и выполните `yc init`. Выберите каталог, где у вас есть доступ к созданию ВМ, сети и публичного IP. Подготовьте открытый SSH-ключ, например `id_ed25519.pub`. Адрес в `SshSourceIp` — публичный IPv4 вашей сети для подключения к ВМ.
+
+Склонируйте `main` обычным `git clone` с историей и в корне репозитория подставьте свои значения.
+
+```powershell
+$folderId = 'ID_КАТАЛОГА'
+$publicIp = 'ВАШ_ПУБЛИЧНЫЙ_IP'
+$keyPath = "$HOME\.ssh\id_ed25519.pub"
+.\deploy\deploy-yandex.ps1 -FolderId $folderId -SshPublicKeyPath $keyPath -SshSourceIp $publicIp -WhatIf
+```
+
+Для запуска повторите последнюю строку без `-WhatIf`. Скрипт создаст сеть, ВМ Ubuntu 24.04 со статическим IPv4 и запустит установщик через `cloud-init`. Команда выведет HTTPS-адрес после проверки `/health`. Повторный запуск с теми же `FolderId` и `Name` использует существующую ВМ. [Создание ВМ с cloud-init](https://yandex.cloud/ru/docs/compute/operations/vm-create/create-with-cloud-init-scripts) · [Тарификация](https://yandex.cloud/ru/docs/compute/pricing).
+
+После прогона временного стенда удалите ВМ, проверьте удаление загрузочного диска и отдельно освободите зарезервированный IP. Затем удалите созданную группу безопасности, подсеть и сеть. Пустой тестовый каталог можно удалить последним.
+
+При задержке запуска смотрите `/var/log/cloud-init-output.log` на ВМ или вывод последовательного порта в консоли Yandex Cloud. Если нужно повторить установку на этой ВМ, подключитесь как `ulsa-admin` и выполните `sudo bash /var/lib/ulsa-install/install.sh ПУБЛИЧНЫЙ_IP_ВМ`.
+
+#### Ручная настройка Compose
+
+На сервере с Docker Engine, Compose 2.24.4+, Git и OpenSSL выполните из корня клона ветки `lab7`:
 
 ```bash
 umask 077
@@ -21,7 +52,9 @@ docker compose --env-file .env.vps -f docker-compose.yml -f docker-compose.vps.y
 
 В `.env.vps` укажите домен без протокола и два разных сгенерированных пароля. Для короткой пробы без домена укажите публичный IPv4 и `ULSA_CADDYFILE=Caddyfile.ip`. В этом случае Caddy запрашивает короткоживущий сертификат Let's Encrypt для IP. Если IP поменяется, адрес клиента нужно обновить. [Сертификаты для IPv4 и IPv6](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability)
 
-Проверяйте `https://адрес-стенда/health`. При задержке выпуска сертификата посмотрите журнал Caddy через `logs caddy` с теми же Compose-файлами. Профиль использует пустые тома для приватной установки. Снаружи доступны порты Caddy 80 и 443. ClickHouse, Grafana и Prometheus работают во внутренней сети. Для всех следующих команд Compose на сервере добавляйте `--env-file .env.vps -f docker-compose.yml -f docker-compose.vps.yml` после `docker compose`.
+#### Проверка и обслуживание
+
+Откройте `https://адрес-стенда/health`. Для серверной установки ожидаются `storage: "clickhouse"` и `demoMode: false`. При задержке выпуска сертификата посмотрите `logs caddy`. На ВМ, которую подготовил установщик, запускайте Compose из `/opt/ulsatracker` с правами администратора. Для всех команд Compose на сервере добавляйте `--env-file .env.vps -f docker-compose.yml -f docker-compose.vps.yml` после `docker compose`. Снаружи доступны порты Caddy 80 и 443, а ClickHouse, Grafana и Prometheus остаются во внутренней сети.
 
 ### Проверка с телефона
 
